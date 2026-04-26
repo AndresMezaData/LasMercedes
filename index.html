@@ -1,1 +1,569 @@
 
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Las Mercedes — Reporte Financiero</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --verde-dark: #1a3c34;
+    --verde-mid: #2d6a5a;
+    --verde-accent: #02C39A;
+    --verde-light: #e8f5f0;
+    --teal: #028090;
+    --bg: #f7faf9;
+    --text: #1a2e2a;
+    --muted: #5a7a72;
+    --white: #ffffff;
+    --red: #c0392b;
+    --red-bg: #fdeaea;
+    --orange: #e67e22;
+    --orange-bg: #fff8e1;
+    --g100: #f0f4f3;
+    --g200: #dce5e2;
+    --g300: #b8c9c4;
+    --shadow: 0 2px 12px rgba(0,0,0,0.06);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,0.10);
+    --r: 12px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+  .mono { font-family:'Space Mono',monospace; }
+
+  /* LOADING / ERROR */
+  #loading {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:100vh; gap:20px;
+  }
+  .spinner {
+    width:48px; height:48px; border:4px solid var(--g200);
+    border-top-color:var(--verde-accent); border-radius:50%;
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform:rotate(360deg) } }
+  #loading p { color:var(--muted); font-size:.95rem; }
+
+  #error-msg {
+    display:none; max-width:600px; margin:80px auto; padding:24px;
+    background:var(--red-bg); border-left:4px solid var(--red);
+    border-radius:var(--r); color:var(--red);
+  }
+  #error-msg a { color:var(--red); }
+
+  #report { display:none; }
+
+  /* HEADER */
+  .header {
+    background:linear-gradient(135deg, var(--verde-dark) 0%, var(--verde-mid) 100%);
+    color:var(--white); padding:40px 0 32px; position:relative; overflow:hidden;
+  }
+  .header::after {
+    content:''; position:absolute; top:-50%; right:-20%;
+    width:500px; height:500px;
+    background:radial-gradient(circle, rgba(2,195,154,.12) 0%, transparent 70%);
+    border-radius:50%;
+  }
+  .header-inner { max-width:1100px; margin:0 auto; padding:0 24px; position:relative; z-index:1; }
+  .badge {
+    display:inline-block; background:rgba(2,195,154,.2); color:var(--verde-accent);
+    font-size:.72rem; font-weight:600; letter-spacing:1.5px; text-transform:uppercase;
+    padding:4px 12px; border-radius:20px; margin-bottom:12px;
+  }
+  .header h1 { font-size:2rem; font-weight:700; letter-spacing:-.5px; margin-bottom:6px; }
+  .header-meta { display:flex; gap:24px; font-size:.88rem; opacity:.85; flex-wrap:wrap; }
+  .header-meta span { display:flex; align-items:center; gap:6px; }
+
+  /* LAYOUT */
+  .container { max-width:1100px; margin:0 auto; padding:0 24px; }
+
+  /* KPI CARDS */
+  .kpi-grid {
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));
+    gap:14px; margin:-28px 0 28px; position:relative; z-index:2;
+  }
+  .kpi {
+    background:var(--white); border-radius:var(--r); padding:18px 20px;
+    box-shadow:var(--shadow); border-top:3px solid var(--verde-accent);
+    transition:transform .2s, box-shadow .2s;
+  }
+  .kpi:hover { transform:translateY(-2px); box-shadow:var(--shadow-lg); }
+  .kpi.pos { border-top-color:var(--verde-accent); }
+  .kpi.neg { border-top-color:var(--red); }
+  .kpi.neu { border-top-color:var(--teal); }
+  .kpi-label {
+    font-size:.72rem; font-weight:600; text-transform:uppercase;
+    letter-spacing:1px; color:var(--muted); margin-bottom:6px;
+  }
+  .kpi-val { font-size:1.28rem; font-weight:700; }
+  .kpi.pos .kpi-val { color:var(--verde-mid); }
+  .kpi.neg .kpi-val { color:var(--red); }
+  .kpi-sub { font-size:.76rem; color:var(--muted); margin-top:3px; }
+
+  /* SECTIONS */
+  .section {
+    background:var(--white); border-radius:var(--r); box-shadow:var(--shadow);
+    padding:24px 28px; margin-bottom:18px;
+  }
+  .stitle {
+    font-size:.95rem; font-weight:700; color:var(--verde-dark); margin-bottom:18px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .stitle::before {
+    content:''; width:4px; height:18px; background:var(--verde-accent); border-radius:2px;
+  }
+
+  /* BARS */
+  .bar-row { margin-bottom:14px; }
+  .bar-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:5px; font-size:.83rem; }
+  .bar-lbl { font-weight:500; }
+  .bar-val { font-weight:600; color:var(--muted); }
+  .bar-track { width:100%; height:10px; background:var(--g100); border-radius:6px; overflow:hidden; }
+  .bar-fill {
+    height:100%; border-radius:6px; transition:width .8s ease;
+    background:linear-gradient(90deg, var(--teal), var(--verde-accent));
+  }
+  .bar-fill.over { background:linear-gradient(90deg, var(--orange), var(--red)); }
+
+  /* TABLES */
+  .tw { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.83rem; }
+  thead th {
+    background:var(--verde-dark); color:var(--white); padding:9px 12px; text-align:left;
+    font-weight:600; font-size:.76rem; text-transform:uppercase; letter-spacing:.5px;
+    position:sticky; top:0; z-index:1;
+  }
+  thead th:first-child { border-radius:8px 0 0 0; }
+  thead th:last-child { border-radius:0 8px 0 0; }
+  tbody td { padding:9px 12px; border-bottom:1px solid var(--g100); }
+  tbody tr:hover { background:var(--verde-light); }
+  tbody tr.adicional { background:var(--orange-bg); }
+  tbody tr.adicional:hover { background:#fff3cd; }
+  .tr { text-align:right; }
+  .tc { text-align:center; }
+  .tag { display:inline-block; font-size:.68rem; font-weight:600; padding:2px 8px; border-radius:10px; }
+  .tag-ord { background:#e8f5e9; color:#2e7d32; }
+  .tag-adic { background:#fff3e0; color:#e65100; }
+  .total-row { background:var(--verde-light) !important; font-weight:700; }
+
+  /* Scrollable table */
+  .scroll-table { max-height:520px; overflow-y:auto; border-radius:var(--r); border:1px solid var(--g200); }
+
+  /* FOOTER */
+  .footer {
+    text-align:center; padding:32px 24px; color:var(--muted); font-size:.78rem;
+    border-top:1px solid var(--g200); margin-top:36px;
+  }
+  .footer strong { color:var(--teal); }
+  .footer a { color:var(--teal); text-decoration:none; }
+
+  /* RESPONSIVE */
+  @media (max-width:640px) {
+    .header h1 { font-size:1.4rem; }
+    .kpi-grid { grid-template-columns:1fr 1fr; }
+    .kpi-val { font-size:1.05rem; }
+    .section { padding:16px; }
+    table { font-size:.76rem; }
+    thead th, tbody td { padding:7px 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div><p>Cargando datos de Google Sheets…</p></div>
+
+<div id="error-msg">
+  <strong>Error al cargar datos</strong>
+  <p id="error-detail"></p>
+  <p style="margin-top:12px;font-size:.85rem">Verificá que el Google Sheet esté publicado como CSV.<br>
+  <a href="https://docs.google.com/spreadsheets/d/e/2PACX-1vSTdOljzRwV9WZ7QBBDbhQKBnKd5JL_Tb8ahre0n132HlUOtXi9Rmb_P4DfOJuc_o3dJdPjLvr9i_LU/pub?output=csv" target="_blank">Abrir CSV directamente</a></p>
+</div>
+
+<div id="report">
+  <div class="header">
+    <div class="header-inner">
+      <div class="badge">Reporte Financiero</div>
+      <h1>Obra Las Mercedes</h1>
+      <div class="header-meta">
+        <span>📅 Corte: <strong id="fecha-corte">—</strong></span>
+        <span>📊 Datos en tiempo real · Google Sheets</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi neu">
+        <div class="kpi-label">Contrato Base</div>
+        <div class="kpi-val mono" id="k-contrato">—</div>
+      </div>
+      <div class="kpi neu">
+        <div class="kpi-label">Presupuesto Ampliado</div>
+        <div class="kpi-val mono" id="k-ampliado">—</div>
+        <div class="kpi-sub" id="k-adic-sub">—</div>
+      </div>
+      <div class="kpi pos">
+        <div class="kpi-label">Total Ingresos</div>
+        <div class="kpi-val mono" id="k-ing">—</div>
+        <div class="kpi-sub" id="k-ing-sub">—</div>
+      </div>
+      <div class="kpi neg">
+        <div class="kpi-label">Total Egresos</div>
+        <div class="kpi-val mono" id="k-egr">—</div>
+        <div class="kpi-sub" id="k-egr-sub">—</div>
+      </div>
+      <div class="kpi" id="k-flujo-card">
+        <div class="kpi-label">Flujo Remanente</div>
+        <div class="kpi-val mono" id="k-flujo">—</div>
+        <div class="kpi-sub" id="k-flujo-sub">—</div>
+      </div>
+    </div>
+
+    <!-- Ejecución Presupuestaria -->
+    <div class="section">
+      <div class="stitle">Ejecución Presupuestaria</div>
+      <div id="sec-ejec"></div>
+    </div>
+
+    <!-- Distribución por Cuenta Destino -->
+    <div class="section">
+      <div class="stitle">Distribución por Cuenta Destino</div>
+      <div id="sec-cuentas"></div>
+    </div>
+
+    <!-- Categorías -->
+    <div class="section">
+      <div class="stitle">Egresos por Categoría</div>
+      <div id="sec-cats"></div>
+    </div>
+
+    <!-- Subcategorías Top 20 -->
+    <div class="section">
+      <div class="stitle">Top 20 Subcategorías de Egresos</div>
+      <div id="sec-subcats"></div>
+    </div>
+
+    <!-- Transferencias -->
+    <div class="section">
+      <div class="stitle">Historial de Transferencias / Ingresos</div>
+      <div class="tw">
+        <table id="t-transf">
+          <thead><tr>
+            <th>#</th><th>Fecha</th><th>Descripción</th><th>Tipo</th><th class="tr">Monto Gs.</th><th class="tr">Acumulado Gs.</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Egresos últimos 50 -->
+    <div class="section">
+      <div class="stitle">Flujo de Egresos (últimas 50 operaciones)</div>
+      <div class="tw scroll-table">
+        <table id="t-egresos">
+          <thead><tr>
+            <th>Fecha</th><th>Categoría</th><th>Subcategoría</th>
+            <th>Descripción</th><th>Cuenta</th>
+            <th class="tr">Pago Gs.</th><th class="tr">Saldo Gs.</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /container -->
+
+  <div class="footer">
+    <strong>Asudata</strong> Consulting · Convertimos datos en decisiones que crecen.<br>
+    <a href="https://asudata.com" target="_blank">asudata.com</a> · Generado automáticamente desde Google Sheets
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  CONFIG — Solo tocar si cambia la URL del Sheet
+// ═══════════════════════════════════════════════════════════════
+const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTdOljzRwV9WZ7QBBDbhQKBnKd5JL_Tb8ahre0n132HlUOtXi9Rmb_P4DfOJuc_o3dJdPjLvr9i_LU/pub?output=csv';
+const CONTRATO_BASE = 2415544524;
+
+// ═══════════════════════════════════════════════════════════════
+//  CSV PARSER (maneja comillas, saltos de línea internos)
+// ═══════════════════════════════════════════════════════════════
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      if (inQ && text[i + 1] === '"') { cell += '"'; i++; }
+      else inQ = !inQ;
+    } else if (c === ',' && !inQ) {
+      row.push(cell.trim());
+      cell = '';
+    } else if ((c === '\n' || c === '\r') && !inQ) {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell.trim());
+      cell = '';
+      if (row.length > 1 || row.some(x => x)) rows.push(row);
+      row = [];
+    } else {
+      cell += c;
+    }
+  }
+  row.push(cell.trim());
+  if (row.length > 1 || row.some(x => x)) rows.push(row);
+  return rows;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  COLUMN INDEX DETECTION
+// ═══════════════════════════════════════════════════════════════
+function detectCols(headers) {
+  const idx = {};
+  const n = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  headers.forEach((h, i) => {
+    const k = n(h);
+    if (k.startsWith('descripcion')) idx.desc = i;
+    if (k === 'costo (monto contrato)' || k.includes('monto contrato')) idx.contrato = i;
+    if (k === 'transf.' || k === 'transf') idx.transf = i;
+    if (k === 'fecha') idx.fecha = i;
+    if (k === 'pagos') idx.pagos = i;
+    if (k === 'saldo') idx.saldo = i;
+    if (k === 'cuenta destino') idx.cuenta = i;
+    if (k === 'categoria') idx.cat = i;
+    if (k.startsWith('subcateg')) idx.subcat = i;
+    if (k === 'entrega') idx.entrega = i;
+  });
+  return idx;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════════════════
+function parseNum(s) {
+  if (!s) return 0;
+  let c = s.toString().replace(/[Gg][Ss]\.?\s*/g, '').replace(/\$/g, '').replace(/\u00a0/g, '').trim();
+  // "1.234.567,00" → remove dots, comma→dot
+  if (/\d\.\d{3}/.test(c)) { c = c.replace(/\./g, '').replace(',', '.'); }
+  else { c = c.replace(/,/g, '.'); }
+  const v = parseFloat(c);
+  return isNaN(v) ? 0 : Math.abs(v);
+}
+
+function parseDate(s) {
+  if (!s) return null;
+  // DD/MM/YYYY
+  let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  // YYYY-MM-DD
+  m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  return null;
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  return d.toLocaleDateString('es-PY', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function fmtGs(n) {
+  if (n == null || isNaN(n)) return '—';
+  const neg = n < 0 ? '-' : '';
+  return neg + 'Gs. ' + Math.abs(Math.round(n)).toLocaleString('es-PY');
+}
+
+function pct(v, t) { return t > 0 ? (v / t * 100) : 0; }
+
+function barHTML(label, value, total, maxBar) {
+  const p = pct(value, total);
+  const w = maxBar > 0 ? Math.min(value / maxBar * 100, 100) : 0;
+  const over = p > 100;
+  return '<div class="bar-row">' +
+    '<div class="bar-head">' +
+      '<span class="bar-lbl">' + label + '</span>' +
+      '<span class="bar-val mono">' + p.toFixed(1) + '% · ' + fmtGs(value) + '</span>' +
+    '</div>' +
+    '<div class="bar-track"><div class="bar-fill' + (over ? ' over' : '') + '" style="width:' + w + '%"></div></div>' +
+  '</div>';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  MAIN — Fetch CSV → Parse → Calculate → Render
+// ═══════════════════════════════════════════════════════════════
+async function main() {
+  try {
+    const resp = await fetch(CSV_URL);
+    if (!resp.ok) throw new Error('No se pudo cargar el CSV (HTTP ' + resp.status + ')');
+    const text = await resp.text();
+    const rawRows = parseCSV(text);
+    if (rawRows.length < 2) throw new Error('El CSV está vacío o no tiene datos');
+
+    const headers = rawRows[0];
+    const ci = detectCols(headers);
+
+    // ── Parse all rows ──
+    const ingresos = [];
+    const egresos = [];
+    let maxFecha = null;
+
+    for (let i = 1; i < rawRows.length; i++) {
+      const r = rawRows[i];
+      if (!r || r.length < 5) continue;
+
+      const desc    = (r[ci.desc]   || '').trim();
+      const fecha   = parseDate(r[ci.fecha] || '');
+      const cat     = (r[ci.cat]    || '').trim();
+      const subcat  = (r[ci.subcat] || '').trim();
+      const cuenta  = (r[ci.cuenta] || '').trim();
+      const pagos   = parseNum(r[ci.pagos]   || '');
+      const saldo   = parseNum(r[ci.saldo]   || '');
+      const entrega = parseNum(r[ci.entrega] || '');
+      const transf  = parseNum(r[ci.transf]  || '');
+
+      if (fecha && (!maxFecha || fecha > maxFecha)) maxFecha = fecha;
+
+      // Ingreso = CATEGORIA o SUBCATEGORÌA contiene "INGRESOS"
+      const isIngreso = cat.toUpperCase() === 'INGRESOS'
+                     || subcat.toUpperCase() === 'INGRESOS';
+
+      if (isIngreso) {
+        const monto = entrega || transf;
+        if (monto > 0) {
+          ingresos.push({
+            fecha, desc, monto,
+            isAdic: /adicional/i.test(desc)
+          });
+        }
+      } else if (pagos > 0) {
+        egresos.push({ fecha, desc, cat, subcat, cuenta, pagos, saldo });
+      }
+    }
+
+    // ── Calculations ──
+    const totalIng  = ingresos.reduce((s, d) => s + d.monto, 0);
+    const totalEgr  = egresos.reduce((s, d) => s + d.pagos, 0);
+    const totalAdic = ingresos.filter(d => d.isAdic).reduce((s, d) => s + d.monto, 0);
+    const presAmpliado = CONTRATO_BASE + totalAdic;
+    const flujo = totalIng - totalEgr;
+
+    // Aggregate categories
+    const aggregate = (arr, keyFn, valFn) => {
+      const map = {};
+      arr.forEach(d => {
+        const k = keyFn(d) || 'Sin clasificar';
+        map[k] = (map[k] || 0) + valFn(d);
+      });
+      return Object.entries(map).sort((a, b) => b[1] - a[1]);
+    };
+
+    const cats    = aggregate(egresos, d => d.cat,    d => d.pagos);
+    const subcats = aggregate(egresos, d => d.subcat, d => d.pagos).slice(0, 20);
+    const cuentas = aggregate(egresos, d => d.cuenta, d => d.pagos);
+
+    // ══════════════════════════════════════════════════════
+    //  RENDER
+    // ══════════════════════════════════════════════════════
+
+    // Fecha corte
+    document.getElementById('fecha-corte').textContent = fmtDate(maxFecha || new Date());
+
+    // KPIs
+    document.getElementById('k-contrato').textContent = fmtGs(CONTRATO_BASE);
+    document.getElementById('k-ampliado').textContent = fmtGs(presAmpliado);
+    document.getElementById('k-adic-sub').textContent = 'Adicionales: ' + fmtGs(totalAdic);
+    document.getElementById('k-ing').textContent = fmtGs(totalIng);
+    document.getElementById('k-ing-sub').textContent = ingresos.length + ' transferencias';
+    document.getElementById('k-egr').textContent = fmtGs(totalEgr);
+    document.getElementById('k-egr-sub').textContent = egresos.length + ' operaciones';
+    document.getElementById('k-flujo').textContent = fmtGs(flujo);
+    document.getElementById('k-flujo-sub').textContent = flujo >= 0 ? 'Saldo positivo ✓' : '⚠ Déficit';
+    document.getElementById('k-flujo-card').classList.add(flujo >= 0 ? 'pos' : 'neg');
+
+    // Ejecución presupuestaria
+    document.getElementById('sec-ejec').innerHTML =
+      barHTML('Ingresos vs Presupuesto Ampliado', totalIng, presAmpliado, presAmpliado) +
+      barHTML('Egresos vs Presupuesto Ampliado',  totalEgr, presAmpliado, presAmpliado) +
+      barHTML('Egresos vs Ingresos Recibidos',    totalEgr, totalIng,     totalIng);
+
+    // Cuentas destino
+    const maxCta = cuentas.length ? cuentas[0][1] : 1;
+    document.getElementById('sec-cuentas').innerHTML =
+      cuentas.map(([k, v]) => barHTML(k, v, totalEgr, maxCta)).join('');
+
+    // Categorías
+    const maxCat = cats.length ? cats[0][1] : 1;
+    document.getElementById('sec-cats').innerHTML =
+      cats.map(([k, v]) => barHTML(k, v, totalEgr, maxCat)).join('');
+
+    // Subcategorías
+    const maxSub = subcats.length ? subcats[0][1] : 1;
+    document.getElementById('sec-subcats').innerHTML =
+      subcats.map(([k, v]) => barHTML(k, v, totalEgr, maxSub)).join('');
+
+    // Tabla transferencias
+    const tb1 = document.querySelector('#t-transf tbody');
+    let acum = 0;
+    ingresos.forEach((d, i) => {
+      acum += d.monto;
+      const tag = d.isAdic
+        ? '<span class="tag tag-adic">Adicional</span>'
+        : '<span class="tag tag-ord">Ordinaria</span>';
+      const tr = document.createElement('tr');
+      if (d.isAdic) tr.className = 'adicional';
+      tr.innerHTML =
+        '<td class="tc">' + (i + 1) + '</td>' +
+        '<td>' + fmtDate(d.fecha) + '</td>' +
+        '<td>' + (d.desc || '—') + '</td>' +
+        '<td>' + tag + '</td>' +
+        '<td class="tr mono">' + fmtGs(d.monto) + '</td>' +
+        '<td class="tr mono">' + fmtGs(acum) + '</td>';
+      tb1.appendChild(tr);
+    });
+    // Total row
+    const trTotal = document.createElement('tr');
+    trTotal.className = 'total-row';
+    trTotal.innerHTML =
+      '<td colspan="4" class="tr">TOTAL INGRESOS</td>' +
+      '<td class="tr mono">' + fmtGs(totalIng) + '</td>' +
+      '<td></td>';
+    tb1.appendChild(trTotal);
+
+    // Tabla egresos (últimos 50)
+    const tb2 = document.querySelector('#t-egresos tbody');
+    const last50 = egresos.slice(-50).reverse();
+    last50.forEach(d => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + fmtDate(d.fecha) + '</td>' +
+        '<td>' + (d.cat || '—') + '</td>' +
+        '<td>' + (d.subcat || '—') + '</td>' +
+        '<td>' + (d.desc || '—') + '</td>' +
+        '<td>' + (d.cuenta || '—') + '</td>' +
+        '<td class="tr mono">' + fmtGs(d.pagos) + '</td>' +
+        '<td class="tr mono">' + fmtGs(d.saldo) + '</td>';
+      tb2.appendChild(tr);
+    });
+
+    // Show report, hide loading
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('report').style.display = 'block';
+
+  } catch (err) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('error-detail').textContent = err.message;
+    document.getElementById('error-msg').style.display = 'block';
+    console.error('Las Mercedes Report Error:', err);
+  }
+}
+
+main();
+</script>
+</body>
+</html>
